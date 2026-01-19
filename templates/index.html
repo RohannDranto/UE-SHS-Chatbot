@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UE ChatWarrior</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+    <!-- Body now has background image -->
+
+    <div class="chat-container">
+        <!-- NEW: Header section inside the container -->
+        <div class="chat-header">
+            <img src="{{ url_for('static', filename='University_of_the_East_Logo.png') }}" alt="UE Logo" class="chat-logo">
+            <h3>UE ChatWarrior</h3>
+        </div>
+
+        <!-- Chat messages area -->
+        <div id="chat-box" class="chat-box">
+            <!-- Messages will appear here -->
+        </div>
+
+        <!-- Input area -->
+        <div class="chat-input">
+            <input type="text" id="user-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)" />
+            <button onclick="sendMessage()">SEND</button>
+        </div>
+    </div>
+
+    <!-- JavaScript remains the same -->
+    <script>
+        const chatBox = document.getElementById("chat-box");
+        const userInput = document.getElementById("user-input");
+
+        function appendMessage(text, sender) {
+            const messageDiv = document.createElement("div");
+            messageDiv.classList.add("chat-message");
+
+            if (sender === "user") {
+                messageDiv.classList.add("user-message");
+                messageDiv.innerText = text;
+            } else if (sender === "bot") {
+                messageDiv.classList.add("bot-message");
+                messageDiv.innerHTML = marked.parse(text);
+            } else if (sender === "typing") {
+                 messageDiv.classList.add("bot-message", "typing"); // Keep typing indicator styled like bot msg
+                 messageDiv.innerHTML = `<span></span><span></span><span></span>`;
+                 messageDiv.id = "typing-indicator";
+            }
+
+            chatBox.appendChild(messageDiv);
+             chatBox.scrollTo({ top: chatBox.scrollHeight, behavior: 'smooth' });
+        }
+
+        function showTypingIndicator() {
+             removeTypingIndicator();
+             appendMessage("", "typing");
+        }
+
+        function removeTypingIndicator() {
+             const indicator = document.getElementById("typing-indicator");
+             if (indicator && chatBox.contains(indicator)){
+                 chatBox.removeChild(indicator);
+             }
+        }
+
+        function sendMessage() {
+            const messageText = userInput.value.trim();
+            if (messageText === "") return;
+
+            appendMessage(messageText, "user");
+            userInput.value = "";
+            showTypingIndicator();
+
+            fetch("/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: messageText })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                removeTypingIndicator();
+                if (data && data.response) {
+                    appendMessage(data.response, "bot");
+                } else {
+                    appendMessage("Sorry, I couldn't get a response. Please try again.", "bot");
+                    console.warn("Received empty or missing response from server:", data);
+                }
+            })
+            .catch(error => {
+                console.error("Error fetching chat response:", error);
+                removeTypingIndicator();
+                appendMessage("Sorry, something went wrong. Please try again later.", "bot");
+            });
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === "Enter" && !event.shiftKey) {
+                 event.preventDefault();
+                sendMessage();
+            }
+        }
+
+         // Add initial greeting after page load
+         window.onload = () => {
+             // Wait a tiny bit for layout to settle before adding message
+             setTimeout(() => {
+                appendMessage("Welcome to UE ChatWarrior! How can I assist you with UE matters?", "bot");
+             }, 100);
+         };
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
